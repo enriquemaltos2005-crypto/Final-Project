@@ -1,3 +1,3 @@
 # Final-Project
 
-Enrique - Everything was made with copilot so far. (delete later)
+Enrique - Everything was made with claudeso far. (delete later)
