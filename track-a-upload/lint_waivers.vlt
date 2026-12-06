@@ -1,0 +1,8 @@
+`verilator_config
+// lint_waivers.vlt -- one line per waiver: the rule, where it applies, and above it, the reason.
+// SPEC.md, Memory map: index = (addr >> 2) mod WORDS. The other address bits are unused by design.
+lint_off -rule UNUSEDSIGNAL -file "*rv32i_imem.sv" -match "*'addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*rv32i_dmem.sv" -match "*'addr'*"
+// NOT waived (left visible on purpose): rv32i_core.sv 'funct7' bits [6,4:0] and 'mem_read'.
+// funct7 bits other than [5] are ignored by decode and mem_read is never used: both are
+// evidence for the near-table finding (FINDINGS.md); they are reported, not hidden.

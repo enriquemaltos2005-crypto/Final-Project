@@ -1,0 +1,72 @@
+# mutants_mine.yaml -- bugs WE wrote, one or more per feature in vplan.md. Released pool's format.
+# find strings must match rv32i_core.sv exactly (and once).
+dut: rv32i_core.sv
+mutants:
+  - id: or_clears_bit0
+    desc: "F4, F8: the OR result always has bit 0 clear"
+    find: "ALU_OR:  alu_result = rs1_val | alu_b;"
+    replace: "ALU_OR:  alu_result = (rs1_val | alu_b) & ~32'd1;"
+  - id: jal_backward_wrong
+    desc: "F12: a jal with a negative offset uses the I immediate"
+    find: "imm       = imm_j;"
+    replace: "imm       = instr[31] ? imm_i : imm_j;"
+  - id: sub_ignores_funct7
+    desc: "F2: sub decoded from funct7[6] instead of funct7[5]"
+    find: "3'b000:  alu_ctrl = funct7[5] ? ALU_SUB : ALU_ADD;"
+    replace: "3'b000:  alu_ctrl = funct7[6] ? ALU_SUB : ALU_ADD;"
+  - id: imm_i_zero_ext
+    desc: "F6-F10: I-type immediate zero-extended"
+    find: "assign imm_i = {{20{instr[31]}}, instr[31:20]};"
+    replace: "assign imm_i = {20'b0, instr[31:20]};"
+  - id: imm_s_bit5_dropped
+    desc: "F10: S-type immediate loses instr[25]"
+    find: "assign imm_s = {{20{instr[31]}}, instr[31:25], instr[11:7]};"
+    replace: "assign imm_s = {{20{instr[31]}}, instr[31:26], 1'b0, instr[11:7]};"
+  - id: imm_b_bit11_swapped
+    desc: "F11: B-type bit 11 taken from instr[31] instead of instr[7]"
+    find: "assign imm_b = {{19{instr[31]}}, instr[31], instr[7], instr[30:25], instr[11:8], 1'b0};"
+    replace: "assign imm_b = {{19{instr[31]}}, instr[31], instr[31], instr[30:25], instr[11:8], 1'b0};"
+  - id: imm_j_bit19_12_dropped
+    desc: "F12: J-type bits 19:12 forced to 0"
+    find: "assign imm_j = {{11{instr[31]}}, instr[31], instr[19:12], instr[20], instr[30:21], 1'b0};"
+    replace: "assign imm_j = {{11{instr[31]}}, instr[31], 8'b0, instr[20], instr[30:21], 1'b0};"
+  - id: x0_read_bypass_rs2
+    desc: "F14: rs2 read of x0 returns the array value"
+    find: "assign rs2_val = (rs2 == 5'd0) ? '0 : regs[rs2];"
+    replace: "assign rs2_val = regs[rs2];"
+  - id: x0_write_allowed
+    desc: "F14: writes to x0 land in the array"
+    find: "if (reg_write && (rd != 5'd0)) regs[rd] <= wb_data;"
+    replace: "if (reg_write) regs[rd] <= wb_data;"
+  - id: jal_x0_link_only
+    desc: "F12/F14: jal x0 still bumps pc but link uses pc (not pc+4) when rd==x0"
+    find: "2'b10:   wb_data = pc_plus4;"
+    replace: "2'b10:   wb_data = (rd == 5'd0) ? pc : pc_plus4;"
+  - id: sw_data_is_rs1
+    desc: "F10: sw stores rs1 instead of rs2"
+    find: "assign dmem_wdata = rs2_val;"
+    replace: "assign dmem_wdata = rs1_val;"
+  - id: sw_ea_wrong_imm
+    desc: "F10: sw address uses imm_i not imm_s"
+    find: "imm       = imm_s;"
+    replace: "imm       = imm_i;"
+  - id: lw_we_asserted
+    desc: "F9: lw also writes memory"
+    find: "assign dmem_we    = mem_write;"
+    replace: "assign dmem_we    = mem_write | mem_read;"
+  - id: beq_ignores_high_bits
+    desc: "F11: beq compares only the low 16 bits"
+    find: "beq_taken = branch & (rs1_val == rs2_val);"
+    replace: "beq_taken = branch & (rs1_val[15:0] == rs2_val[15:0]);"
+  - id: add_carry_dropped
+    desc: "F1: add loses carry into bit 31"
+    find: "ALU_ADD: alu_result = rs1_val + alu_b;"
+    replace: "ALU_ADD: alu_result = {1'b0, rs1_val[30:0] + alu_b[30:0]} | ((rs1_val ^ alu_b) & 32'h80000000);"
+  - id: pc_wraps_at_256
+    desc: "F15/F11: pc target truncated to 8 bits"
+    find: "assign pc_target = pc + imm;"
+    replace: "assign pc_target = {24'b0, (pc + imm) & 32'hFF};"
+  - id: reset_pc_not_zero
+    desc: "F16: reset sets pc to 4"
+    find: "if (!rst_n) pc <= '0;"
+    replace: "if (!rst_n) pc <= 32'd4;"
