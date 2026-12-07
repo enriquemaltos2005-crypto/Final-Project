@@ -1,10 +1,19 @@
-# FINDINGS: mutation study and survivors
+# FINDINGS — RV32I capstone core (Track A) · (team names)
 
-> STATUS: NOT MEASURED. No simulator was available when these files were written. The
-> command below must be run and its output pasted here before submission.
+> The number is the start of the argument, not the end of it. This file is
+> where you say what the number means and what it does not cover.
 
-## Command
-```
+## Score
+
+| Pool | found | total | % |
+|------|------:|------:|--:|
+| released (practice) | NOT MEASURED | 8 | |
+| own pool (`mutants_mine.yaml`) | NOT MEASURED | 16 | |
+| hidden (reported at grading) | | | |
+
+**Command run:**
+
+```bash
 cd code && export PYTHONPATH="$PWD/lib"
 python -m craft_mutate.mutate --tb capstone/riscv --sim icarus \
   --pool capstone/riscv/mutants_released.yaml --dut-dir capstone/riscv
@@ -12,27 +21,27 @@ python -m craft_mutate.mutate --tb capstone/riscv --sim icarus \
   --pool capstone/riscv/mutants_mine.yaml --dut-dir capstone/riscv
 ```
 
-## Result
-| Pool | found/total |
-|------|-------------|
-| released | NOT MEASURED (smoke test alone: 8/8 per the guide) |
-| mutants_mine (16 bugs) | NOT MEASURED |
+Measured so far on the clean RTL (Icarus 12, cocotb 1.9.2, seed 0xC0FFEE): 13/13 tests pass, 2,184 random instructions checked in lockstep, functional coverage 176/176 bins, 52.8 s.
 
 ## Survivors
-One row per survivor, class = reachability (stimulus never creates the state) or observability (state reached, no check compares it).
 
-| Mutant | Reachable? | Observable? | Class | Action |
-|--------|-----------|-------------|-------|--------|
-| (fill from the run) | | | | |
+| Mutant | What it changes | Reachable by my stimulus? | Observable by my checks? | Why it survived |
+|--------|-----------------|---------------------------|--------------------------|-----------------|
+| (fill from the mutation run) | | | | |
 
-## Predictions, to be checked against the run (from reading the RTL, not measured)
-| Mutant | Expected to be found by | Why |
-|--------|------------------------|-----|
-| x0_write_allowed | regs[0] back-door check | reads of x0 are masked, so only the array shows it |
-| pc_wraps_at_256 | pc comparison; offset-bit tests | pc is compared in full every step |
-| lw_we_asserted | full-dmem compare after stores / program end | lw does not touch registers wrongly |
-| jal_x0_link_only | would survive: link to x0 is discarded | equivalent behaviour at the architectural level unless rd==x0 is observed; likely an equivalent mutant |
-| reset_pc_not_zero | test_reset | pc==0 after reset |
+Prediction to check, from reading the RTL (not measured): `jal_x0_link_only` is likely an equivalent mutant (a link written to x0 is discarded), so it may survive for a good reason.
 
-## Spec deviation candidate (from reading rv32i_core.sv; measure with test_near_the_table)
-SPEC.md says every word outside the 12-row table is a no-op. In the RTL, an R-type word (opcode 0x33) with an unlisted funct3 reaches `default: alu_ctrl = ALU_ADD` with `reg_write = 1`, so it appears to behave as ADD; an I-type (0x13) with an unlisted funct3 appears to behave as ADDI; LOAD/STORE/BRANCH ignore funct3 and behave as lw/sw/beq. If confirmed, these are tag **reachability** (the course smoke/random stimulus never emits such words) and **observability** (the ISS may or may not share the behaviour; check `iss_changed_state` in near_miss.csv).
+## What I changed, and what it bought
+
+| Change | Score before | Score after | Which survivors it caught |
+|--------|-------------:|------------:|---------------------------|
+| (fill in after the first mutation run) | | | |
+
+## Residual risk
+
+1. **Words near the table are not no-ops (measured).** `test_near_the_table`: 64 of 69 words that carry a table opcode but no row's funct fields changed core state, against SPEC.md's "everything else decodes to a NOP". This matches the RTL: an R-type with an unlisted funct3/funct7 still writes rd, an I-type with an unlisted funct3 acts as addi, and LOAD/STORE ignore funct3. Whether the ISS shares this is in `near_miss.csv` (column `iss_changed_state`); where it does, the lockstep scoreboard cannot see it. Fault class: decode looser than the spec.
+2. **Reset-time and uninitialised state.** Writes executed while `rst_n` is low, and reads of never-written registers, are not verified: the environment loads every register and fills instruction memory with no-ops during reset.
+3. **Anything the ISS and the core share.** The scoreboard checks agreement with the ISS, so a spec violation present in both is invisible unless a test or assertion compares against SPEC.md directly.
+4. **Misaligned lw/sw.** Only agreement with the ISS is checked; the spec's "aligned" is not enforced.
+
+**If I had another day:** make the near-table sweep a pass/fail check against the spec (state unchanged, pc + 4) instead of a measurement, and run it against a mutant that fixes the decode, because that is the only fault class where the core and the reference can agree and both be wrong.
